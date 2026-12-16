@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAGEN 音声入力デモ</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f1ec,#16181a);--card:light-dark(#fff,#23272a);--ink:light-dark(#17191b,#f1f0ea);--sub:light-dark(#5b5f63,#a9adb1);--line:light-dark(#dcdad2,#363b3f);--top:#1d2124;--yel:#ffc400;--yel-ink:#1d2124;--red:light-dark(#c62d1f,#ff7b6b);--grn:light-dark(#1f7a4d,#6fd49c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS 1p","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+header{background:var(--top);color:#fff;padding:14px 18px 96px}
+.bar{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:22px;letter-spacing:.04em}
+.logo b{color:var(--yel)}
+.tag{font-size:13px;border:1px solid #4a5055;border-radius:99px;padding:2px 10px;color:#cfd3d6}
+h1{max-width:640px;margin:18px auto 0;font-size:clamp(28px,7vw,40px);line-height:1.1;font-weight:800}
+.lead{max-width:640px;margin:8px auto 0;color:#c8ccd0;font-size:15px}
+main{max-width:640px;margin:-80px auto 0;padding:0 14px 40px}
+.panel{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 6px 24px rgb(0 0 0/.12);border:1px solid var(--line)}
+.heard{min-height:84px;font-size:20px;line-height:1.5;font-weight:500;padding:6px 2px}
+.heard .ph{color:var(--sub);font-weight:400;font-size:17px}
+.heard .part{color:var(--sub)}
+.microw{display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 4px}
+#mic{width:112px;height:112px;border-radius:50%;border:0;background:var(--yel);color:var(--yel-ink);display:grid;place-items:center;box-shadow:0 6px 0 #c99a00}
+#mic:active{transform:translateY(3px);box-shadow:0 3px 0 #c99a00}
+#mic svg{width:46px;height:46px}
+#mic.on{background:var(--red);color:#fff;box-shadow:0 6px 0 #7d1a10;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 6px 0 #7d1a10,0 0 0 14px rgb(198 45 31/.18)}}
+@media(prefers-reduced-motion:reduce){#mic.on{animation:none}}
+.miclabel{font-weight:500;font-size:15px}
+.note{font-size:13px;color:var(--sub);margin:6px 0 0}
+.type{display:flex;gap:8px;margin-top:14px}
+.type input{flex:1;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;border:0;background:var(--top);color:#fff;font-weight:500}
+:root[data-theme=dark] .btn{background:#3b4146}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn{background:#3b4146}}
+.btn.yel{background:var(--yel);color:var(--yel-ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.ex{margin-top:14px}
+.ex p{margin:0 0 6px;font-size:13px;color:var(--sub)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.chips button{flex:none;scroll-snap-align:start;max-width:260px;text-align:left;font-size:14px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.preview{margin-top:16px;border:2px dashed var(--yel);border-radius:14px;padding:14px}
+.preview h2{margin:0 0 8px;font-size:15px}
+.fields{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:6px 10px;align-items:baseline}
+.fields dt{font-size:13px;color:var(--sub)}
+.fields dd{margin:0;font-weight:500;font-size:17px}
+.fields dd.none{color:var(--sub);font-weight:400}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.acts .btn{flex:1}
+section.list{margin-top:26px}
+.lh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.lh h2{margin:0;font-size:22px;font-weight:800}
+.lh span{font-size:13px;color:var(--sub)}
+ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+li.t{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 14px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px;align-items:start}
+li.t.new{animation:pop .5s ease-out}
+@keyframes pop{from{transform:scale(.96);background:color-mix(in srgb,var(--yel) 35%,var(--card))}}
+@media(prefers-reduced-motion:reduce){li.t.new{animation:none}}
+.chk{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:transparent;display:grid;place-items:center;color:var(--grn)}
+.chk svg{width:22px;height:22px;opacity:0}
+li.done .chk svg{opacity:1}
+li.done .site,li.done .work{text-decoration:line-through;color:var(--sub)}
+.site{font-weight:800;font-size:17px}
+.work{font-size:16px}
+.meta{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.pill{font-size:13px;border-radius:99px;padding:2px 10px;background:var(--bg);border:1px solid var(--line)}
+.pill.urg{background:var(--red);color:#fff;border-color:transparent}
+.pill.cat{background:var(--top);color:#fff;border-color:transparent}
+.del{border:0;background:transparent;color:var(--sub);width:44px;height:44px;font-size:20px}
+.said{grid-column:2/4;font-size:13px;color:var(--sub)}
+.sample{font-size:13px;color:var(--sub);margin:8px 0 0}
+footer{max-width:640px;margin:0 auto;padding:0 18px 40px;font-size:13px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><span class="logo"><b>B</b>AGEN</span><span class="tag">音声入力デモ</span></div>
+  <h1>話すだけで、現場のタスクに。</h1>
+  <p class="lead">「明日までに田中様邸の分電盤交換」と話すと、現場・作業・期限に分けて登録します。</p>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="heard" id="heard" aria-live="polite"><span class="ph">マイクを押して、やることを話してください</span></div>
+
+    <div class="microw" id="microw" hidden>
+      <button id="mic" type="button" aria-label="話す">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
+      </button>
+      <span class="miclabel" id="miclabel">押して話す</span>
+    </div>
+
+    <form class="type" id="form">
+      <input id="txt" type="text" enterkeyhint="done" autocomplete="off" placeholder="ここをタップして話す・入力する" aria-label="やることを入力">
+      <button class="btn" type="submit">読み取る</button>
+    </form>
+    <p class="note" id="modeNote">iPhoneなら、入力欄をタップしてキーボードのマイクを押すと、話した言葉がそのまま入ります。</p>
+
+    <div class="ex">
+      <p>例文で試す（声を出せない場所でも見せられます）</p>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="preview" id="preview" hidden>
+      <h2>こう読み取りました</h2>
+      <dl class="fields" id="fields"></dl>
+      <div class="acts">
+        <button class="btn yel" id="add" type="button">タスクに追加</button>
+        <button class="btn ghost" id="redo" type="button">やり直す</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="list">
+    <div class="lh"><h2>今日の段取り</h2><span id="count"></span></div>
+    <ul id="list"></ul>
+    <p class="sample" id="sampleNote">最初の2件はサンプルです。</p>
+  </section>
+</main>
+
+<footer>
+  これはデモです。BAGENの本番データとはつながっていません。追加したタスクはこの端末の中だけに残ります。
+</footer>
+
+<script>
+{
+/* ---------- 文章から 現場・作業・期限 を読み取る ---------- */
+const WD = ['日','月','火','水','木','金','土'];
+const KN = {'〇':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+function k2n(s){
+  if(!/[十]/.test(s)) return Number([...s].map(c=>KN[c]).join(''));
+  const [a,b] = s.split('十');
+  return (a ? KN[a] : 1) * 10 + (b ? KN[b] : 0);
+}
+function norm(t){
+  t = t.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+       .replace(/[．]/g,'.').replace(/　/g,' ');
+  t = t.replace(/([〇一二三四五六七八九十]+)(?=[月日時])/g, (m,k) => String(k2n(k)));
+  return t.trim().replace(/[。.]+$/,'');
+}
+function addDays(d,n){ const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+const TAIL = '(?:までに|まで|中に|には|に|の|で)?';
+
+function parse(raw, today){
+  today = today || new Date();
+  today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  let t = norm(raw);
+  let due = null, time = null;
+  const cut = (re, fn) => { const m = t.match(re); if(!m) return false; const r = fn(m); if(r === false) return false; t = t.replace(m[0], ' '); return true; };
+
+  // 期限
+  const dateRules = [
+    [new RegExp('(\\d{1,2})月(\\d{1,2})日' + TAIL), m => { let d = new Date(today.getFullYear(), +m[1]-1, +m[2]); if(d < today) d.setFullYear(d.getFullYear()+1); due = d; }],
+    [new RegExp('来週の?([月火水木金土日])曜日?' + TAIL), m => { const toMon = ((1 - today.getDay() + 7) % 7) || 7; due = addDays(today, toMon + (WD.indexOf(m[1]) + 6) % 7); }],
+    [new RegExp('(?:今週の?)?([月火水木金土日])曜日?' + TAIL), m => { due = addDays(today, (WD.indexOf(m[1]) - today.getDay() + 7) % 7); }],
+    [new RegExp('(?:週明け|来週頭|来週)' + TAIL), m => { due = addDays(today, ((1 - today.getDay() + 7) % 7) || 7); }],
+    [new RegExp('(?:今週中|今週末|今週)' + TAIL), m => { due = addDays(today, (6 - today.getDay() + 7) % 7); }],
+    [new RegExp('月末' + TAIL), m => { due = new Date(today.getFullYear(), today.getMonth()+1, 0); }],
+    [new RegExp('(?:明後日|あさって)' + TAIL), m => { due = addDays(today, 2); }],
+    [new RegExp('(?:明日|あした|あす)' + TAIL), m => { due = addDays(today, 1); }],
+    [new RegExp('(?:今日|本日|きょう)' + TAIL), m => { due = today; }],
+    [new RegExp('(\\d{1,2})日' + TAIL), m => { const n = +m[1]; if(n < 1 || n > 31) return false; let d = new Date(today.getFullYear(), today.getMonth(), n); if(n < today.getDate()) d = new Date(today.getFullYear(), today.getMonth()+1, n); due = d; }],
+  ];
+  for(const [re, fn] of dateRules){ if(cut(re, fn)) break; }
+
+  // 時間
+  cut(new RegExp('(午前|午後|朝|夜)?(\\d{1,2})時(半|(\\d{1,2})分)?' + TAIL), m => {
+    let h = +m[2]; if((m[1]==='午後'||m[1]==='夜') && h < 12) h += 12;
+    time = h + ':' + (m[3]==='半' ? '30' : String(m[4]||'0').padStart(2,'0'));
+  }) || cut(new RegExp('(朝イチ|朝一番|朝一|午前中|昼まで|昼|夕方|午後)' + TAIL), m => { time = m[1].replace(/朝一番|朝一/,'朝イチ'); });
+
+  // 現場
+  let site = null;
+  const NC = '[^\\s、。,をでにはがのへとも]';
+  const siteRules = [
+    [new RegExp('(' + NC + '{1,12}?)(?:さん|様)(?:の)?(現場|宅|邸|家|ところ|とこ)' + '(?:の|で|に|へ)?'), m => site = m[1] + (m[2] === '現場' ? '様 現場' : '様邸')],
+    [new RegExp('(' + NC + '{0,14}?(?:邸|宅|ビル|マンション|アパート|工場|倉庫|店舗|店|事務所|病院|学校|保育園|幼稚園|会館|センター|ホテル|施設|寮))' + '(?:の|で|に|へ)?'), m => { if(m[1].length < 2) return false; site = m[1]; }],
+    [new RegExp('(' + NC + '{1,12}?)の?現場' + '(?:の|で|に|へ)?'), m => site = m[1] + ' 現場'],
+  ];
+  for(const [re, fn] of siteRules){ if(cut(re, fn)) break; }
+
+  // 作業
+  let work = t.replace(/\s+/g,' ').trim();
+  for(let i = 0; i < 4; i++){
+    work = work.replace(/^(?:の|で|に|を|は|、|,|までに|まで)\s*/,'')
+               .replace(/\s*(?:をお願いします|お願いします|をお願い|お願い|ください|しといてください|しといて|しておいて|しておく|をする|をやる|する|やる|こと|予定|を|、|,|の)$/,'')
+               .trim();
+  }
+  work = work.replace(/\s*、\s*/g,'、').replace(/\s+/g,' ');
+
+  let cat = '施工';
+  if(/発注|注文|手配|仕入|頼む|取り寄せ/.test(raw)) cat = '発注';
+  else if(/見積/.test(raw)) cat = '見積';
+  else if(/点検|確認|調査|測定|下見|現調/.test(raw)) cat = '点検';
+  else if(/連絡|電話|メール|打ち合わせ|打合せ/.test(raw)) cat = '連絡';
+  else if(/請求|書類|申請|届け?出|図面/.test(raw)) cat = '事務';
+
+  return { site, work, due: due ? due.getTime() : null, time, cat, said: raw.trim() };
+}
+
+function dueText(ms, time, today){
+  if(ms == null) return null;
+  today = today || new Date();
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const d = new Date(ms); const diff = Math.round((ms - t0) / 864e5);
+  const rel = diff === 0 ? '今日' : diff === 1 ? '明日' : diff === 2 ? 'あさって' : diff < 0 ? (-diff) + '日過ぎ' : diff + '日後';
+  return (d.getMonth()+1) + '/' + d.getDate() + '（' + WD[d.getDay()] + '）' + (time ? ' ' + time : '') + '・' + rel;
+}
+window.__bagenParse = parse; window.__bagenDue = dueText;
+
+/* ---------- 画面 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'bagen-voice-demo-v1';
+const EXAMPLES = [
+  '明日までに田中様邸の分電盤交換',
+  '金曜日に山下ビル 3階のコンセント増設',
+  '来週の月曜 午後2時に佐藤さんの現場でエアコン2台の取付',
+  'VVFの2.0を5巻、明日の朝イチで発注',
+  '18日までに丸山工場の照明LED化の見積もりを出す',
+];
+
+let tasks = [];
+try { tasks = JSON.parse(localStorage.getItem(KEY) || 'null') || null; } catch(e) { tasks = null; }
+if(!Array.isArray(tasks)){
+  const a = parse('明日 午前9時に森本様邸でエアコン取付'); a.id = 's1'; a.sample = true;
+  const b = parse('今日の夕方 中央保育園の照明点検'); b.id = 's2'; b.sample = true;
+  tasks = [a, b];
+}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch(e) {} };
+
+let pending = null, lastId = null;
+
+function render(){
+  const open = tasks.filter(x => !x.done).length;
+  $('count').textContent = '残り ' + open + ' 件';
+  $('sampleNote').hidden = !tasks.some(x => x.sample);
+  $('list').innerHTML = tasks.map(x => {
+    const d = dueText(x.due, x.time);
+    const urgent = !x.done && x.due != null && (x.due - new Date(new Date().toDateString()).getTime()) <= 864e5;
+    return '<li class="t' + (x.done ? ' done' : '') + (x.id === lastId ? ' new' : '') + '" data-id="' + esc(x.id) + '">' +
+      '<button class="chk" type="button" data-act="done" aria-label="完了にする"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></button>' +
+      '<div><div class="site">' + esc(x.site || '現場未定') + '</div><div class="work">' + esc(x.work || '（作業内容）') + '</div></div>' +
+      '<button class="del" type="button" data-act="del" aria-label="削除">×</button>' +
+      '<div class="meta"><span class="pill cat">' + esc(x.cat) + '</span>' +
+        (d ? '<span class="pill' + (urgent ? ' urg' : '') + '">' + esc(d) + '</span>' : '<span class="pill">期限なし</span>') + '</div>' +
+      (x.sample ? '' : '<div class="said">話した言葉：「' + esc(x.said) + '」</div>') +
+      '</li>';
+  }).join('');
+}
+
+function showPreview(text){
+  text = text.trim();
+  if(!text){ return; }
+  pending = parse(text);
+  const d = dueText(pending.due, pending.time);
+  const rows = [['現場', pending.site], ['作業', pending.work], ['期限', d], ['種類', pending.cat]];
+  $('fields').innerHTML = rows.map(([k,v]) => '<dt>' + k + '</dt><dd' + (v ? '' : ' class="none"') + '>' + esc(v || (k === '現場' ? '聞き取れず（あとで選べます）' : k === '期限' ? 'なし' : '—')) + '</dd>').join('');
+  $('preview').hidden = false;
+  $('add').focus({preventScroll:true});
+  $('preview').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'nearest'});
+}
+
+function setHeard(fin, part){
+  if(!fin && !part){ $('heard').innerHTML = '<span class="ph">マイクを押して、やることを話してください</span>'; return; }
+  $('heard').innerHTML = esc(fin) + (part ? '<span class="part">' + esc(part) + '</span>' : '');
+}
+
+$('add').addEventListener('click', () => {
+  if(!pending) return;
+  pending.id = 't' + Date.now();
+  tasks.unshift(pending); lastId = pending.id; pending = null;
+  save(); render();
+  $('preview').hidden = true; $('txt').value = ''; setHeard('', '');
+  document.querySelector('li.t')?.scrollIntoView({behavior:'smooth', block:'center'});
+});
+$('redo').addEventListener('click', () => { pending = null; $('preview').hidden = true; setHeard('', ''); $('txt').value = ''; });
+$('form').addEventListener('submit', e => { e.preventDefault(); const v = $('txt').value; setHeard(v.trim(), ''); showPreview(v); $('txt').blur(); });
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const id = b.closest('li').dataset.id; const i = tasks.findIndex(x => x.id === id); if(i < 0) return;
+  if(b.dataset.act === 'done') tasks[i].done = !tasks[i].done; else tasks.splice(i, 1);
+  lastId = null; save(); render();
+});
+
+// 例文：聞こえてくるように1文字ずつ出す
+let typing = null;
+$('chips').innerHTML = EXAMPLES.map((s, i) => '<button type="button" data-i="' + i + '">「' + esc(s) + '」</button>').join('');
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const s = EXAMPLES[+b.dataset.i];
+  clearInterval(typing); $('preview').hidden = true;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ setHeard(s,''); showPreview(s); return; }
+  let n = 0;
+  typing = setInterval(() => {
+    n += 1; setHeard('', s.slice(0, n));
+    if(n >= s.length){ clearInterval(typing); setHeard(s, ''); showPreview(s); }
+  }, 70);
+});
+
+/* ---------- 音声 ---------- */
+const mic = $('mic');
+let listening = false, finalText = '';
+function micUI(on){ listening = on; mic.classList.toggle('on', on); $('miclabel').textContent = on ? '聞いています…押すと終了' : '押して話す'; mic.setAttribute('aria-label', on ? '話し終える' : '話す'); }
+function fallback(msg){ $('microw').hidden = true; $('modeNote').textContent = msg; }
+
+function useWebSpeech(SR){
+  $('microw').hidden = false;
+  $('modeNote').textContent = '入力欄にキーボードのマイクで話しても同じように読み取ります。';
+  let rec = null;
+  mic.addEventListener('click', () => {
+    if(listening && rec){ rec.stop(); return; }
+    clearInterval(typing); $('preview').hidden = true; finalText = ''; setHeard('', '');
+    rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
+    rec.onresult = ev => {
+      let fin = '', part = '';
+      for(const r of ev.results){ if(r.isFinal) fin += r[0].transcript; else part += r[0].transcript; }
+      finalText = fin; setHeard(fin, part);
+      if(!fin && part) finalText = part;
+    };
+    rec.onerror = ev => {
+      micUI(false);
+      if(ev.error === 'not-allowed' || ev.error === 'service-not-allowed') fallback('マイクが使えない設定です。入力欄をタップして、キーボードのマイクで話してください。');
+      else if(ev.error === 'no-speech') setHeard('', '');
+    };
+    rec.onend = () => { micUI(false); if(finalText.trim()){ setHeard(finalText.trim(), ''); showPreview(finalText); } };
+    try { rec.start(); micUI(true); } catch(e) { fallback('ここでは音声認識が使えません。入力欄をタップして、キーボードのマイクで話してください。'); }
+  });
+}
+
+function useDictation(d){
+  $('microw').hidden = false;
+  $('modeNote').textContent = '入力欄にキーボードのマイクで話しても同じように読み取ります。';
+  d.onPartial(({text}) => setHeard(finalText, text));
+  d.onFinal(({text}) => { finalText = (finalText + text).replace(/^\s+/, ''); setHeard(finalText, ''); });
+  d.onState(({state, reason}) => {
+    if(state === 'idle'){
+      micUI(false);
+      if(reason === 'not_granted') fallback('マイクの許可がありません。入力欄をタップして、キーボードのマイクで話してください。');
+      else if(reason === 'unavailable') fallback('ここでは音声入力が使えません。入力欄をタップして、キーボードのマイクで話してください。');
+      if(finalText.trim()) showPreview(finalText);
+    } else micUI(true);
+  });
+  mic.addEventListener('click', () => {
+    if(listening){ d.stop().catch(() => {}); return; }
+    clearInterval(typing); $('preview').hidden = true; finalText = ''; setHeard('', '');
+    d.start({language:'ja'}).catch(err => {
+      micUI(false);
+      if(err && (err.code === 'not_granted' || err.code === 'unavailable')) fallback('ここでは音声入力が使えません。入力欄をタップして、キーボードのマイクで話してください。');
+    });
+  });
+}
+
+render();
+setTimeout(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const inClaude = !!(window.claude && typeof window.claude.use === 'function');
+  if(inClaude){
+    window.claude.use('dictation').then(d => { if(d) useDictation(d); }).catch(() => {});
+  } else if(SR && window.top === window.self){
+    useWebSpeech(SR);
+  }
+}, 60);
+}
+</script>
+</body>
+</html>
