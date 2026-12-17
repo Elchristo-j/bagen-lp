@@ -77,6 +77,20 @@ li.done .site,li.done .work{text-decoration:line-through;color:var(--sub)}
 .del{border:0;background:transparent;color:var(--sub);width:44px;height:44px;font-size:20px}
 .said{grid-column:2/4;font-size:13px;color:var(--sub)}
 .sample{font-size:13px;color:var(--sub);margin:8px 0 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:10px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--sub);font-weight:500}
+.seg button[aria-selected=true]{background:var(--top);color:#fff}
+.chat{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;background:var(--card);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px}
+.msg.me{align-self:flex-end;border-radius:14px 14px 4px 14px;background:color-mix(in srgb,var(--yel) 22%,var(--card))}
+.msg.new{animation:pop .5s ease-out}
+@media(prefers-reduced-motion:reduce){.msg.new{animation:none}}
+.mh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+.mh b{color:var(--ink);font-weight:500}
+.pill.done{background:var(--grn);color:#fff;border-color:transparent}
+.pill.warn{background:var(--red);color:#fff;border-color:transparent}
+.mt{margin-top:4px;font-size:16px}
+.sys{align-self:center;font-size:13px;color:var(--sub);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:4px 12px;text-align:center}
 footer{max-width:640px;margin:0 auto;padding:0 18px 40px;font-size:13px;color:var(--sub)}
 </style>
 </head>
@@ -84,11 +98,15 @@ footer{max-width:640px;margin:0 auto;padding:0 18px 40px;font-size:13px;color:va
 <header>
   <div class="bar"><span class="logo"><b>B</b>AGEN</span><span class="tag">音声入力デモ</span></div>
   <h1>話すだけで、現場のタスクに。</h1>
-  <p class="lead">「明日までに田中様邸の分電盤交換」と話すと、現場・作業・期限に分けて登録します。</p>
+  <p class="lead">「明日までに田中様邸の分電盤交換」と話せばタスクに。「分電盤交換、終わりました」と話せば現場チャットに報告が流れて、タスクも完了に。</p>
 </header>
 
 <main>
   <div class="panel">
+    <div class="seg" role="tablist" aria-label="画面の切り替え">
+      <button type="button" role="tab" id="tabTask" data-mode="task" aria-selected="true">タスク登録</button>
+      <button type="button" role="tab" id="tabChat" data-mode="chat" aria-selected="false">現場チャット</button>
+    </div>
     <div class="heard" id="heard" aria-live="polite"><span class="ph">マイクを押して、やることを話してください</span></div>
 
     <div class="microw" id="microw" hidden>
@@ -100,7 +118,7 @@ footer{max-width:640px;margin:0 auto;padding:0 18px 40px;font-size:13px;color:va
 
     <form class="type" id="form">
       <input id="txt" type="text" enterkeyhint="done" autocomplete="off" placeholder="ここをタップして話す・入力する" aria-label="やることを入力">
-      <button class="btn" type="submit">読み取る</button>
+      <button class="btn" type="submit" id="sendBtn">読み取る</button>
     </form>
     <p class="note" id="modeNote">iPhoneなら、入力欄をタップしてキーボードのマイクを押すと、話した言葉がそのまま入ります。</p>
 
@@ -119,7 +137,13 @@ footer{max-width:640px;margin:0 auto;padding:0 18px 40px;font-size:13px;color:va
     </div>
   </div>
 
-  <section class="list">
+  <section class="list" id="chatView" hidden>
+    <div class="lh"><h2>現場チャット</h2><span>班のみんなに共有</span></div>
+    <ul class="chat" id="chat" aria-live="polite"></ul>
+    <p class="sample">はじめのやりとりはサンプルです。このデモでは、ほかの人のスマホには届きません。</p>
+  </section>
+
+  <section class="list" id="taskView">
     <div class="lh"><h2>今日の段取り</h2><span id="count"></span></div>
     <ul id="list"></ul>
     <p class="sample" id="sampleNote">最初の2件はサンプルです。</p>
@@ -220,6 +244,12 @@ window.__bagenParse = parse; window.__bagenDue = dueText;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'bagen-voice-demo-v1';
+const CHAT_EX = [
+  '森本様邸のエアコン取付、完了しました。試運転も問題なしです',
+  '明日は8時に山下ビルに集合でお願いします',
+  '丸山工場の2階、床が濡れているので足元に注意',
+  '田中様邸の分電盤交換、終わりました',
+];
 const EXAMPLES = [
   '明日までに田中様邸の分電盤交換',
   '金曜日に山下ビル 3階のコンセント増設',
@@ -237,7 +267,81 @@ if(!Array.isArray(tasks)){
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch(e) {} };
 
-let pending = null, lastId = null;
+let pending = null, lastId = null, mode = 'task', lastMsg = null;
+const CKEY = 'bagen-voice-demo-chat-v1';
+let chat = null;
+try { chat = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch(e) { chat = null; }
+if(!Array.isArray(chat)){
+  const now = Date.now();
+  chat = [
+    {id:'c1', who:'山田（職長）', kind:'連絡', text:'今日は17時に事務所で明日の段取り確認します', at: now - 3*3600e3, sample:true},
+    {id:'c2', who:'現場事務所', kind:'連絡', text:'VVF 2.0の在庫、残り2巻です', at: now - 2*3600e3, sample:true},
+  ];
+}
+const csave = () => { try { localStorage.setItem(CKEY, JSON.stringify(chat)); } catch(e) {} };
+
+function lcs(a, b){
+  let best = 0; const m = Array(b.length + 1).fill(0);
+  for(let i = 1; i <= a.length; i++){
+    let prev = 0;
+    for(let j = 1; j <= b.length; j++){
+      const tmp = m[j];
+      m[j] = a[i-1] === b[j-1] ? prev + 1 : 0;
+      if(m[j] > best) best = m[j];
+      prev = tmp;
+    }
+  }
+  return best;
+}
+function findTask(text){
+  let best = null, score = 0;
+  for(const x of tasks){
+    if(x.done) continue;
+    let s = lcs(text, x.work || '');
+    const name = (x.site || '').replace(/様邸|様 現場| 現場/g, '');
+    if(name && text.includes(name)) s += 3;
+    if(s > score){ score = s; best = x; }
+  }
+  return score >= 3 ? best : null;
+}
+function classify(t){
+  if(/終わ(り|っ)|完了|済み|すみました|済ませ|できました|片付|仕上が|納品しました/.test(t)) return '完了報告';
+  if(/注意|危ない|危険|気をつけ|滑る|濡れ|漏電|感電|立入禁止/.test(t)) return '注意';
+  return '連絡';
+}
+function postChat(text){
+  text = norm(text);
+  if(!text) return;
+  const kind = classify(text);
+  const m = {id:'m' + Date.now(), who:'自分', me:true, kind, text, at: Date.now()};
+  if(kind === '完了報告'){
+    const t = findTask(text);
+    if(t){ t.done = true; m.closed = (t.site ? t.site + '：' : '') + (t.work || ''); save(); render(); }
+  }
+  chat.push(m); lastMsg = m.id; csave(); renderChat();
+  setHeard('', ''); $('txt').value = '';
+  const el = $('chat').lastElementChild; if(el) el.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function hhmm(ms){ const d = new Date(ms); return d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0'); }
+function renderChat(){
+  $('chat').innerHTML = chat.map(m => {
+    const cls = m.kind === '完了報告' ? ' done' : m.kind === '注意' ? ' warn' : '';
+    return '<li class="msg' + (m.me ? ' me' : '') + (m.id === lastMsg ? ' new' : '') + '"><div class="mh"><b>' + esc(m.who) + '</b><span>' + hhmm(m.at) + '</span><span class="pill' + cls + '">' + esc(m.kind) + '</span></div><div class="mt">' + esc(m.text) + '</div></li>' +
+      (m.closed ? '<li class="sys">タスク「' + esc(m.closed) + '」を完了にしました</li>' : '');
+  }).join('');
+}
+function handleText(text){ if(mode === 'chat') postChat(text); else showPreview(text); }
+function setMode(m){
+  mode = m; clearInterval(typing);
+  $('tabTask').setAttribute('aria-selected', m === 'task');
+  $('tabChat').setAttribute('aria-selected', m === 'chat');
+  $('taskView').hidden = m !== 'task'; $('chatView').hidden = m !== 'chat';
+  $('preview').hidden = true; pending = null;
+  $('sendBtn').textContent = m === 'chat' ? '送る' : '読み取る';
+  $('txt').placeholder = m === 'chat' ? 'ここをタップして話す・入力する（チャットに送る）' : 'ここをタップして話す・入力する';
+  renderChips(); setHeard('', '');
+  if(m === 'chat'){ renderChat(); }
+}
 
 function render(){
   const open = tasks.filter(x => !x.done).length;
@@ -270,7 +374,7 @@ function showPreview(text){
 }
 
 function setHeard(fin, part){
-  if(!fin && !part){ $('heard').innerHTML = '<span class="ph">マイクを押して、やることを話してください</span>'; return; }
+  if(!fin && !part){ $('heard').innerHTML = '<span class="ph">' + (mode === 'chat' ? 'マイクを押して、終わったことや連絡を話してください' : 'マイクを押して、やることを話してください') + '</span>'; return; }
   $('heard').innerHTML = esc(fin) + (part ? '<span class="part">' + esc(part) + '</span>' : '');
 }
 
@@ -283,7 +387,8 @@ $('add').addEventListener('click', () => {
   document.querySelector('li.t')?.scrollIntoView({behavior:'smooth', block:'center'});
 });
 $('redo').addEventListener('click', () => { pending = null; $('preview').hidden = true; setHeard('', ''); $('txt').value = ''; });
-$('form').addEventListener('submit', e => { e.preventDefault(); const v = $('txt').value; setHeard(v.trim(), ''); showPreview(v); $('txt').blur(); });
+$('form').addEventListener('submit', e => { e.preventDefault(); const v = $('txt').value; setHeard(v.trim(), ''); handleText(v); $('txt').blur(); });
+document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if(b) setMode(b.dataset.mode); });
 $('list').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if(!b) return;
   const id = b.closest('li').dataset.id; const i = tasks.findIndex(x => x.id === id); if(i < 0) return;
@@ -293,16 +398,18 @@ $('list').addEventListener('click', e => {
 
 // 例文：聞こえてくるように1文字ずつ出す
 let typing = null;
-$('chips').innerHTML = EXAMPLES.map((s, i) => '<button type="button" data-i="' + i + '">「' + esc(s) + '」</button>').join('');
+const exList = () => mode === 'chat' ? CHAT_EX : EXAMPLES;
+function renderChips(){ $('chips').innerHTML = exList().map((s, i) => '<button type="button" data-i="' + i + '">「' + esc(s) + '」</button>').join(''); }
+renderChips();
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
-  const s = EXAMPLES[+b.dataset.i];
+  const s = exList()[+b.dataset.i];
   clearInterval(typing); $('preview').hidden = true;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ setHeard(s,''); showPreview(s); return; }
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ setHeard(s,''); handleText(s); return; }
   let n = 0;
   typing = setInterval(() => {
     n += 1; setHeard('', s.slice(0, n));
-    if(n >= s.length){ clearInterval(typing); setHeard(s, ''); showPreview(s); }
+    if(n >= s.length){ clearInterval(typing); setHeard(s, ''); handleText(s); }
   }, 70);
 });
 
@@ -331,7 +438,7 @@ function useWebSpeech(SR){
       if(ev.error === 'not-allowed' || ev.error === 'service-not-allowed') fallback('マイクが使えない設定です。入力欄をタップして、キーボードのマイクで話してください。');
       else if(ev.error === 'no-speech') setHeard('', '');
     };
-    rec.onend = () => { micUI(false); if(finalText.trim()){ setHeard(finalText.trim(), ''); showPreview(finalText); } };
+    rec.onend = () => { micUI(false); if(finalText.trim()){ setHeard(finalText.trim(), ''); handleText(finalText); } };
     try { rec.start(); micUI(true); } catch(e) { fallback('ここでは音声認識が使えません。入力欄をタップして、キーボードのマイクで話してください。'); }
   });
 }
@@ -346,7 +453,7 @@ function useDictation(d){
       micUI(false);
       if(reason === 'not_granted') fallback('マイクの許可がありません。入力欄をタップして、キーボードのマイクで話してください。');
       else if(reason === 'unavailable') fallback('ここでは音声入力が使えません。入力欄をタップして、キーボードのマイクで話してください。');
-      if(finalText.trim()) showPreview(finalText);
+      if(finalText.trim()) handleText(finalText);
     } else micUI(true);
   });
   mic.addEventListener('click', () => {
@@ -360,6 +467,7 @@ function useDictation(d){
 }
 
 render();
+if(location.hash === '#chat') setMode('chat');
 setTimeout(() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const inClaude = !!(window.claude && typeof window.claude.use === 'function');
